@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Exam – Interactive Learning</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js & Mammoth.js untuk pembacaan PDF / DOC / DOCX nyata -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              blueSoft: '#EFF6FF',
+              purple: '#7C3AED',
+              purplePastel: '#F3E8FF',
+              lavender: '#EDE9FE',
+              ink: '#0F172A'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: linear-gradient(135deg, #F8FAFF 0%, #F5F3FF 50%, #EFF6FF 100%);
+      color: #0F172A;
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 10px 30px -10px rgba(37, 99, 235, 0.08);
+    }
+    .fade-in {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d { transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1); }
+    .backface-hidden { backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-purple-200 selection:text-purple-900">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 glass-card border-b border-indigo-100/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="navigate('dashboard')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight bg-gradient-to-r from-blue-700 to-purple-700 bg-clip-text text-transparent">
+            Smart Exam
+          </h1>
+          <p class="text-[11px] font-medium text-slate-500 -mt-1">Interactive Learning Platform</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden lg:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
+        <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="navigate('setup')" data-nav="setup" class="nav-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5">
+          <i data-lucide="play-circle" class="w-4 h-4"></i> Mulai Ujian
+        </button>
+        <button onclick="navigate('materials')" data-nav="materials" class="nav-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5">
+          <i data-lucide="file-up" class="w-4 h-4"></i> Input Materi
+        </button>
+        <button onclick="navigate('flashcards')" data-nav="flashcards" class="nav-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i> Flashcard
+        </button>
+        <button onclick="navigate('admin')" data-nav="admin" class="nav-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> Panel Admin
+        </button>
+      </nav>
+
+      <!-- DB Status & User Profile -->
+      <div class="flex items-center gap-2.5">
+        <div id="db-status-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="db-status-text">Database Terhubung</span>
+        </div>
+        <button onclick="editUserName()" class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/70 transition">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-500 text-white font-bold text-xs flex items-center justify-center" id="user-avatar">N</div>
+          <span class="text-xs font-bold text-slate-700 max-w-[100px] truncate" id="header-username">Novan</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation -->
+    <div class="flex lg:hidden overflow-x-auto gap-1 px-3 py-2 border-t border-slate-100 bg-white/90">
+      <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold">Dashboard</button>
+      <button onclick="navigate('setup')" data-nav="setup" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold">Mulai Ujian</button>
+      <button onclick="navigate('materials')" data-nav="materials" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold">Input Materi</button>
+      <button onclick="navigate('flashcards')" data-nav="flashcards" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold">Flashcard</button>
+      <button onclick="navigate('admin')" data-nav="admin" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold">Admin</button>
+    </div>
+  </header>
+
+  <!-- GLOBAL LOADING & TOAST -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center">
+    <div class="bg-white rounded-2xl p-6 shadow-xl flex flex-col items-center gap-3 max-w-xs text-center">
+      <div class="w-10 h-10 border-4 border-blue-600 border-t-purple-500 rounded-full animate-spin"></div>
+      <p id="loading-text" class="text-sm font-bold text-slate-800">Memproses soal & materi...</p>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== 1. VIEW: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="view-section fade-in space-y-6">
+      <!-- Hero Welcome Banner -->
+      <div class="rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 p-6 sm:p-8 text-white shadow-xl shadow-indigo-500/15 relative overflow-hidden">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="space-y-2 max-w-2xl">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold backdrop-blur-md">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Pembahasan Instan & Rentang Nomor Kustom
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Halo, <span id="dash-username">Novan</span>! Siap taklukkan ujian hari ini?
+            </h2>
+            <p class="text-sm text-blue-100 leading-relaxed">
+              Pilih rentang nomor soal secara fleksibel (misal nomor 1–10 atau 15–35), pelajari pembahasan langsung setelah memilih jawaban, dan pantau progres belajarmu secara real-time.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-3 shrink-0">
+            <button onclick="navigate('setup')" class="px-5 py-3 rounded-xl bg-white text-blue-700 font-bold text-sm shadow-lg hover:bg-blue-50 transition flex items-center gap-2">
+              <i data-lucide="play" class="w-4 h-4 fill-blue-700"></i> Atur & Mulai Ujian
+            </button>
+            <button onclick="navigate('materials')" class="px-4 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm backdrop-blur-md transition flex items-center gap-2">
+              <i data-lucide="upload" class="w-4 h-4"></i> Unggah Materi
+            </button>
+          </div>
+        </div>
+        <div class="absolute -right-12 -bottom-16 w-64 h-64 rounded-full bg-purple-400/20 blur-2xl"></div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Total Soal Tersedia</span>
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="help-circle" class="w-5 h-5"></i></div>
+          </div>
+          <p class="text-2xl font-extrabold text-slate-800 mt-2" id="stat-total-questions">0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Pilihan Ganda & Isian</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Nilai Terakhir</span>
+            <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i data-lucide="award" class="w-5 h-5"></i></div>
+          </div>
+          <p class="text-2xl font-extrabold text-purple-700 mt-2" id="stat-last-score">-</p>
+          <p class="text-[11px] text-slate-500 mt-1" id="stat-last-range">Belum ada riwayat</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Progres Belajar</span>
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+          </div>
+          <p class="text-2xl font-extrabold text-indigo-700 mt-2" id="stat-progress">0%</p>
+          <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+            <div id="stat-progress-bar" class="bg-gradient-to-r from-blue-600 to-purple-600 h-full rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Materi & Bab</span>
+            <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="book-open" class="w-5 h-5"></i></div>
+          </div>
+          <p class="text-2xl font-extrabold text-slate-800 mt-2" id="stat-materials-count">0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Siap diujikan per bab</p>
+        </div>
+      </div>
+
+      <!-- Subjects / Materials & History Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Daftar Mata Pelajaran & Materi -->
+        <div class="lg:col-span-2 glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-800">Mata Pelajaran & Paket Materi</h3>
+              <p class="text-xs text-slate-500">Pilih materi untuk langsung mengatur rentang nomor soal</p>
+            </div>
+            <button onclick="navigate('setup')" class="text-xs font-bold text-blue-600 hover:text-purple-600">Semua Pengaturan →</button>
+          </div>
+          <div id="dashboard-subjects-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Riwayat Ujian -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-800">Riwayat Ujian</h3>
+              <p class="text-xs text-slate-500">Perbandingan perkembangan nilai</p>
+            </div>
+            <i data-lucide="history" class="w-4 h-4 text-purple-600"></i>
+          </div>
+          <div id="dashboard-history-list" class="space-y-3 max-h-[360px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. VIEW: PENGATURAN SOAL & CUSTOM QUESTION RANGE ==================== -->
+    <section id="view-setup" class="view-section hidden fade-in max-w-4xl mx-auto space-y-6">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-purple-600">Konfigurasi Ujian</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Pengaturan Soal & Rentang Nomor</h2>
+          </div>
+          <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100">
+            Total Soal Tersedia: <span id="setup-available-total">40</span> soal
+          </span>
+        </div>
+
+        <!-- Filter Mata Pelajaran, Bab, Jenis, Tingkat Kesulitan, Durasi -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Mata Pelajaran</label>
+            <select id="cfg-subject" onchange="onSetupFilterChange()" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Materi / Bab</label>
+            <select id="cfg-chapter" onchange="onSetupFilterChange()" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Jenis Soal</label>
+            <select id="cfg-type" onchange="onSetupFilterChange()" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all">Semua Jenis (PG & Isian)</option>
+              <option value="mcq">Pilihan Ganda (A–E)</option>
+              <option value="short">Isian Singkat</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Tingkat Kesulitan</label>
+            <select id="cfg-difficulty" onchange="onSetupFilterChange()" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all">Semua Tingkat</option>
+              <option value="Mudah">Mudah</option>
+              <option value="Sedang">Sedang</option>
+              <option value="Sulit">Sulit</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Durasi Timer</label>
+            <select id="cfg-duration" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="10">10 Menit</option>
+              <option value="20">20 Menit</option>
+              <option value="30" selected>30 Menit</option>
+              <option value="45">45 Menit</option>
+              <option value="60">60 Menit</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Urutan Soal</label>
+            <select id="cfg-shuffle" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="sequential">Berurutan Sesuai Nomor</option>
+              <option value="random">Acak dalam Rentang</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- FITUR 14: PILIH RENTANG NOMOR SOAL (CUSTOM QUESTION RANGE) -->
+        <div class="rounded-2xl bg-gradient-to-br from-blue-50/90 via-indigo-50/70 to-purple-50/90 border border-indigo-200/80 p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center">
+                <i data-lucide="list-ordered" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-800">Pilih Rentang Nomor Soal (Custom Question Range)</h3>
+                <p class="text-xs text-slate-600">Pilih nomor soal spesifik yang ingin dikerjakan tanpa harus mulai dari nomor 1</p>
+              </div>
+            </div>
+            <div class="text-xs font-bold px-3 py-1.5 rounded-lg bg-white text-indigo-700 border border-indigo-200 shadow-sm">
+              Akan Dikerjakan: <span id="range-selected-count" class="text-blue-600 font-extrabold">40</span> soal
+            </div>
+          </div>
+
+          <!-- B. Pilihan Cepat Rentang Soal -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">Pilihan Cepat Rentang Soal:</label>
+            <div id="quick-range-buttons" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- C. Input Nomor Manual -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label for="range-start" class="block text-xs font-bold text-slate-700 mb-1">Mulai dari nomor:</label>
+              <input type="number" id="range-start" min="1" value="1" oninput="handleManualRangeInput()"
+                class="w-full rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500" />
+            </div>
+            <div>
+              <label for="range-end" class="block text-xs font-bold text-slate-700 mb-1">Sampai nomor:</label>
+              <input type="number" id="range-end" min="1" value="40" oninput="handleManualRangeInput()"
+                class="w-full rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500" />
+            </div>
+          </div>
+
+          <!-- D. Validasi Sistem Feedback -->
+          <div id="range-validation-box" class="hidden rounded-xl p-3 text-xs font-semibold flex items-center gap-2"></div>
+        </div>
+
+        <!-- Pilihan Mode Belajar vs Mode Ujian -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="cursor-pointer relative">
+            <input type="radio" name="exam-mode" value="study" checked class="peer sr-only" />
+            <div class="p-4 rounded-2xl border-2 border-slate-200 bg-white peer-checked:border-blue-600 peer-checked:bg-blue-50/40 transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm font-extrabold text-blue-700 flex items-center gap-1.5">
+                  <i data-lucide="lightbulb" class="w-4 h-4"></i> Mode Belajar (Interaktif)
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Direkomendasikan</span>
+              </div>
+              <p class="text-xs text-slate-600">Pembahasan, kunci jawaban, dan tips langsung muncul seketika setelah kamu menjawab setiap soal.</p>
+            </div>
+          </label>
+
+          <label class="cursor-pointer relative">
+            <input type="radio" name="exam-mode" value="exam" class="peer sr-only" />
+            <div class="p-4 rounded-2xl border-2 border-slate-200 bg-white peer-checked:border-purple-600 peer-checked:bg-purple-50/40 transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm font-extrabold text-purple-700 flex items-center gap-1.5">
+                  <i data-lucide="timer" class="w-4 h-4"></i> Mode Ujian (Simulasi)
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">Evaluasi</span>
+              </div>
+              <p class="text-xs text-slate-600">Pembahasan disembunyikan selama ujian berlangsung dan ditampilkan lengkap setelah selesai atau waktu habis.</p>
+            </div>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button onclick="navigate('dashboard')" class="px-5 py-3 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50">Batal</button>
+          <button id="btn-start-exam" onclick="startExamSession()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:opacity-95 transition flex items-center gap-2">
+            <i data-lucide="rocket" class="w-4 h-4"></i> Mulai Kerjakan Soal
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. VIEW: ACTIVE EXAM / LEARNING SESSION ==================== -->
+    <section id="view-exam" class="view-section hidden fade-in space-y-5">
+      <!-- Top Exam Status Bar -->
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span id="exam-mode-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700">Mode Belajar</span>
+          <span id="exam-range-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700">Rentang Nomor: 1–40</span>
+          <span class="text-xs font-semibold text-slate-500 hidden md:inline" id="exam-subject-label">Fisika Dasar</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="timer-box" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-sm">
+            <i data-lucide="clock" class="w-4 h-4 text-blue-600"></i>
+            <span id="exam-timer-display">30:00</span>
+          </div>
+          <button onclick="confirmFinishExam()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+            Selesai & Lihat Nilai
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- Main Question & Instant Explanation Area -->
+        <div class="lg:col-span-3 space-y-5">
+          <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs font-extrabold" id="q-number-badge">
+                  Soal Nomor 1
+                </span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600" id="q-chapter-badge">Termodinamika</span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700" id="q-diff-badge">Sedang</span>
+              </div>
+              <span class="text-xs font-semibold text-slate-400" id="q-progress-text">1 dari 40 soal</span>
+            </div>
+
+            <!-- Question Text -->
+            <div id="q-text" class="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed whitespace-pre-line"></div>
+
+            <!-- Options Container (MCQ A-E or Short Answer) -->
+            <div id="q-options-container" class="space-y-3"></div>
+
+            <!-- INSTANT EXPLANATION PANEL (MODE BELAJAR) -->
+            <div id="instant-explanation-box" class="hidden rounded-2xl border-2 p-5 space-y-3 fade-in"></div>
+
+            <!-- Navigation Footer -->
+            <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+              <button id="btn-prev-q" onclick="prevQuestion()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center gap-1.5 disabled:opacity-40">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Soal Sebelumnya
+              </button>
+              <button id="btn-next-q" onclick="nextQuestion()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-500/
